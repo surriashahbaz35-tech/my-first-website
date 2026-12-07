@@ -1,0 +1,608 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Contact Book BST</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky header, stat strip, two columns (forms | directory + live tree) that stack on phones */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --surface-2: #eaf0f2;
+  --line: #d6dfe3;
+  --fg: #14212a;
+  --muted: #5b6b75;
+  --accent: #0b6e75;
+  --accent-fg: #ffffff;
+  --accent-soft: #d5ecee;
+  --hit: #c2410c;
+  --hit-soft: #fde6d8;
+  --good: #1a7f4b;
+  --bad: #b42318;
+  --bad-soft: #fde4e1;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1619; --surface: #152126; --surface-2: #1c2c32; --line: #2a3d45;
+    --fg: #e6eef1; --muted: #93a6af; --accent: #4cc2c9; --accent-fg: #062a2d;
+    --accent-soft: #17383c; --hit: #fb923c; --hit-soft: #3b2415;
+    --good: #4ade80; --bad: #f87171; --bad-soft: #3a1b1a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1619; --surface: #152126; --surface-2: #1c2c32; --line: #2a3d45;
+  --fg: #e6eef1; --muted: #93a6af; --accent: #4cc2c9; --accent-fg: #062a2d;
+  --accent-soft: #17383c; --hit: #fb923c; --hit-soft: #3b2415;
+  --good: #4ade80; --bad: #f87171; --bad-soft: #3a1b1a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 12px max(16px, env(safe-area-inset-left, 0px));
+}
+.top-inner { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { font-size: 1.2rem; }
+.brand small { display: block; color: var(--muted); font-size: 0.78rem; margin-top: -2px; }
+.search { position: relative; flex: 1 1 240px; max-width: 360px; }
+.search input { width: 100%; padding: 9px 12px 9px 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 8px;
+  cursor: pointer; font-weight: 500; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--bad); }
+.btn.danger.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+.btn.sm { padding: 5px 10px; font-size: 0.82rem; }
+.btn.icon { padding: 8px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.stat .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.stat .v { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat .v.txt { font-size: 1.05rem; padding-top: 6px; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.panel h2 { font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.panel h2 .hint { font-family: var(--font-body); font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+.mode { display: inline-block; font-family: var(--font-mono); font-size: 0.7rem; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.mode.upd { background: var(--hit-soft); color: var(--hit); }
+
+form { display: flex; flex-direction: column; gap: 12px; }
+label { font-size: 0.8rem; font-weight: 500; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+input[type="text"], input[type="tel"], input[type="email"] {
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); width: 100%;
+}
+input:focus { border-color: var(--accent); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.err { color: var(--bad); font-size: 0.8rem; min-height: 1.1em; }
+
+.result { margin-top: 12px; border: 1px dashed var(--line); border-radius: 10px; padding: 12px; font-size: 0.88rem; color: var(--muted); }
+.result.found { border-style: solid; border-color: var(--hit); background: var(--hit-soft); color: var(--fg); }
+.result b { font-family: var(--font-display); font-size: 1rem; }
+.result .meta { font-family: var(--font-mono); font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
+
+.list { display: flex; flex-direction: column; }
+.contact { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 6px; border-top: 1px solid var(--line); border-radius: 8px; }
+.contact:first-child { border-top: 0; }
+.contact.hit { background: var(--hit-soft); }
+.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-family: var(--font-display); font-weight: 600; font-size: 0.9rem; }
+.contact.hit .avatar { background: var(--hit); color: #fff; }
+.info { min-width: 0; }
+.info .n { font-weight: 600; overflow-wrap: anywhere; }
+.info .d { font-size: 0.84rem; color: var(--muted); overflow-wrap: anywhere; display: flex; gap: 4px 14px; flex-wrap: wrap; }
+.info .d span { font-variant-numeric: tabular-nums; }
+.badges { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.badge { font-family: var(--font-mono); font-size: 0.66rem; padding: 1px 6px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-weight: 500; }
+.acts { display: flex; gap: 6px; }
+.empty { text-align: center; padding: 28px 8px; color: var(--muted); }
+
+.treebox { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); max-height: 440px; }
+.treebox svg { display: block; }
+.edge { stroke: var(--line); stroke-width: 1.6; fill: none; }
+.edge.path { stroke: var(--hit); stroke-width: 2.4; }
+.node rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.4; }
+.node text { fill: var(--fg); font-family: var(--font-body); font-size: 12px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node { cursor: pointer; }
+.node:hover rect { fill: var(--accent-soft); }
+.node.path rect { stroke: var(--hit); fill: var(--hit-soft); }
+.node.hit rect { fill: var(--hit); stroke: var(--hit); }
+.node.hit text { fill: #fff; font-weight: 600; }
+.node.root rect { stroke-width: 2.4; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: 0.2s; background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.88rem; z-index: 20; max-width: calc(100vw - 32px); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.bad { background: var(--bad); color: #fff; }
+.note { font-size: 0.78rem; color: var(--muted); margin-top: 18px; }
+
+@media (max-width: 900px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .contact { grid-template-columns: 40px minmax(0, 1fr); }
+  .acts { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <g stroke="var(--accent)" stroke-width="2" fill="none"><path d="M16 8 8 18M16 8l8 10M8 18l-4 8M8 18l4 8"/></g>
+        <circle cx="16" cy="7" r="4" fill="var(--accent)"/><circle cx="8" cy="18" r="3.4" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+        <circle cx="24" cy="18" r="3.4" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+      </svg>
+      <div><h1>Contact Book</h1><small>Stored in a binary search tree</small></div>
+    </div>
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="filter" type="text" placeholder="Filter list by name, phone or email" aria-label="Filter contacts">
+    </div>
+    <button class="btn icon" id="themeBtn" type="button" aria-label="Toggle theme" title="Toggle theme">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats" aria-label="Tree statistics">
+    <div class="stat"><div class="k">Total contacts</div><div class="v" id="sTotal">0</div></div>
+    <div class="stat"><div class="k">Tree height</div><div class="v" id="sHeight">0</div></div>
+    <div class="stat"><div class="k">First (A–Z)</div><div class="v txt" id="sMin">–</div></div>
+    <div class="stat"><div class="k">Last (A–Z)</div><div class="v txt" id="sMax">–</div></div>
+  </section>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel">
+        <h2><span id="formTitle">Add contact</span> <span class="mode" id="modeTag">ADD</span></h2>
+        <form id="form" novalidate>
+          <label for="fName">Full name
+            <input id="fName" type="text" autocomplete="off" placeholder="e.g. Hira Siddiqui">
+          </label>
+          <label for="fPhone">Phone
+            <input id="fPhone" type="tel" autocomplete="off" placeholder="+92 300 1234567">
+          </label>
+          <label for="fEmail">Email
+            <input id="fEmail" type="email" autocomplete="off" placeholder="name@example.com">
+          </label>
+          <div class="err" id="formErr" role="alert"></div>
+          <div class="row">
+            <button class="btn primary" id="submitBtn" type="submit">Add contact</button>
+            <button class="btn" id="cancelBtn" type="button" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Look up <span class="hint">search, successor, predecessor</span></h2>
+        <form id="lookupForm" novalidate>
+          <label for="qName">Name
+            <input id="qName" type="text" autocomplete="off" placeholder="Type a name">
+          </label>
+          <div class="row">
+            <button class="btn primary" type="submit" data-act="search">Search</button>
+            <button class="btn" type="button" data-act="succ">Successor</button>
+            <button class="btn" type="button" data-act="pred">Predecessor</button>
+          </div>
+        </form>
+        <div class="result" id="result">Results appear here. The search path is drawn on the tree.</div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel">
+        <h2>Directory <span class="hint" id="countHint">in-order (A–Z)</span></h2>
+        <div class="list" id="list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Tree view <span class="hint">click a node to search it</span></h2>
+        <div class="treebox" id="treebox"><svg id="tree" role="img" aria-label="Binary search tree of contacts"></svg></div>
+        <div class="legend">
+          <span><i style="background:var(--surface);border:1.5px solid var(--accent)"></i>Node</span>
+          <span><i style="background:var(--hit-soft);border:1.5px solid var(--hit)"></i>Search path</span>
+          <span><i style="background:var(--hit)"></i>Match</span>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="note">Sample contacts are loaded on first visit. Changes are kept in this browser only.</p>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- Data structures (port of Contact.java, ContactBST.java) ---------- */
+class Contact {
+  constructor(name, phone, email) { this.name = name; this.phone = phone; this.email = email; }
+}
+class Node {
+  constructor(contact) { this.data = contact; this.left = null; this.right = null; }
+}
+class ContactBST {
+  constructor() { this.root = null; }
+
+  // Manual, case-insensitive A-Z comparison (same logic as the Java version)
+  compareNames(a, b) {
+    let i = 0;
+    while (i < a.length && i < b.length) {
+      let c1 = a.charCodeAt(i), c2 = b.charCodeAt(i);
+      if (c1 >= 65 && c1 <= 90) c1 += 32;
+      if (c2 >= 65 && c2 <= 90) c2 += 32;
+      if (c1 < c2) return -1;
+      if (c1 > c2) return 1;
+      i++;
+    }
+    if (a.length < b.length) return -1;
+    if (a.length > b.length) return 1;
+    return 0;
+  }
+
+  addContact(contact) {
+    if (!contact) return false;
+    if (this.searchContact(contact.name) !== null) return false;
+    this.root = this._insert(this.root, contact);
+    return true;
+  }
+  _insert(cur, contact) {
+    if (cur === null) return new Node(contact);
+    const r = this.compareNames(contact.name, cur.data.name);
+    if (r < 0) cur.left = this._insert(cur.left, contact);
+    else if (r > 0) cur.right = this._insert(cur.right, contact);
+    return cur;
+  }
+
+  searchContact(name) {
+    let cur = this.root;
+    while (cur !== null) {
+      const r = this.compareNames(name, cur.data.name);
+      if (r === 0) return cur.data;
+      cur = r < 0 ? cur.left : cur.right;
+    }
+    return null;
+  }
+  // Extra: the nodes visited while searching, used to draw the path
+  searchPath(name) {
+    const path = []; let cur = this.root, found = false;
+    while (cur !== null) {
+      path.push(cur.data.name);
+      const r = this.compareNames(name, cur.data.name);
+      if (r === 0) { found = true; break; }
+      cur = r < 0 ? cur.left : cur.right;
+    }
+    return { path, found };
+  }
+
+  updateContact(oldName, newName, phone, email) {
+    if (this.searchContact(oldName) === null) return false;
+    if (this.searchContact(newName) !== null && this.compareNames(oldName, newName) !== 0) return false;
+    this.deleteContact(oldName);
+    this.addContact(new Contact(newName, phone, email));
+    return true;
+  }
+
+  deleteContact(name) {
+    if (this.searchContact(name) === null) return false;
+    this.root = this._delete(this.root, name);
+    return true;
+  }
+  _delete(cur, name) {
+    if (cur === null) return null;
+    const r = this.compareNames(name, cur.data.name);
+    if (r < 0) cur.left = this._delete(cur.left, name);
+    else if (r > 0) cur.right = this._delete(cur.right, name);
+    else {
+      if (cur.left === null && cur.right === null) return null;
+      if (cur.left === null) return cur.right;
+      if (cur.right === null) return cur.left;
+      const succ = this._findMinNode(cur.right);
+      cur.data = succ.data;
+      cur.right = this._delete(cur.right, succ.data.name);
+    }
+    return cur;
+  }
+  _findMinNode(cur) {
+    if (cur === null) return null;
+    while (cur.left !== null) cur = cur.left;
+    return cur;
+  }
+
+  findMinimum() { const n = this._findMinNode(this.root); return n ? n.data : null; }
+  findMaximum() {
+    let cur = this.root; if (cur === null) return null;
+    while (cur.right !== null) cur = cur.right;
+    return cur.data;
+  }
+  findSuccessor(name) {
+    let cur = this.root, succ = null;
+    while (cur !== null) {
+      if (this.compareNames(name, cur.data.name) < 0) { succ = cur; cur = cur.left; }
+      else cur = cur.right;
+    }
+    return succ ? succ.data : null;
+  }
+  findPredecessor(name) {
+    let cur = this.root, pred = null;
+    while (cur !== null) {
+      if (this.compareNames(name, cur.data.name) > 0) { pred = cur; cur = cur.right; }
+      else cur = cur.left;
+    }
+    return pred ? pred.data : null;
+  }
+  totalContacts() { return this._count(this.root); }
+  _count(n) { return n === null ? 0 : 1 + this._count(n.left) + this._count(n.right); }
+  treeHeight() { return this._height(this.root); }
+  _height(n) { return n === null ? 0 : Math.max(this._height(n.left), this._height(n.right)) + 1; }
+  isEmpty() { return this.root === null; }
+
+  // Extra: in-order list (alphabetical) for display and saving
+  inOrder() {
+    const out = [];
+    const walk = n => { if (!n) return; walk(n.left); out.push(n.data); walk(n.right); };
+    walk(this.root);
+    return out;
+  }
+  // Extra: pre-order so a saved list rebuilds the exact same tree shape
+  preOrder() {
+    const out = [];
+    const walk = n => { if (!n) return; out.push(n.data); walk(n.left); walk(n.right); };
+    walk(this.root);
+    return out;
+  }
+}
+
+/* ---------- App state ---------- */
+const bst = new ContactBST();
+const KEY = "contactBST.v1";
+const SAMPLE = [
+  ["Hamza Qureshi", "+92 321 5550142", "hamza.qureshi@example.com"],
+  ["Ayesha Khan", "+92 300 5550178", "ayesha.khan@example.com"],
+  ["Sana Malik", "+92 333 5550119", "sana.malik@example.com"],
+  ["Bilal Ahmed", "+92 345 5550163", "bilal.ahmed@example.com"],
+  ["Zainab Hussain", "+92 312 5550127", "zainab.hussain@example.com"],
+  ["Usman Raza", "+92 302 5550186", "usman.raza@example.com"],
+  ["Fatima Noor", "+92 315 5550154", "fatima.noor@example.com"],
+  ["Omar Farooq", "+92 336 5550131", "omar.farooq@example.com"],
+  ["Rabia Iqbal", "+92 301 5550195", "rabia.iqbal@example.com"]
+];
+let editing = null;      // old name while updating
+let highlight = null;    // matched name
+let pathNames = [];      // names on search path
+let armed = null;        // name of the contact awaiting delete confirmation
+let armTimer = null;
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const same = (a, b) => bst.compareNames(a, b) === 0;
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(bst.preOrder())); } catch (e) {} }
+function load() {
+  let data = null;
+  try { const raw = localStorage.getItem(KEY); if (raw) data = JSON.parse(raw); } catch (e) {}
+  if (!Array.isArray(data)) data = SAMPLE.map(([n, p, e]) => ({ name: n, phone: p, email: e }));
+  data.forEach(c => { if (c && typeof c.name === "string") bst.addContact(new Contact(c.name, c.phone || "", c.email || "")); });
+}
+
+let toastTimer;
+function toast(msg, bad) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ---------- Rendering ---------- */
+function initials(name) {
+  const p = name.trim().split(/\s+/);
+  return ((p[0] || "?")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
+}
+
+function renderStats() {
+  $("sTotal").textContent = bst.totalContacts();
+  $("sHeight").textContent = bst.treeHeight();
+  const mn = bst.findMinimum(), mx = bst.findMaximum();
+  $("sMin").textContent = mn ? mn.name : "–";
+  $("sMax").textContent = mx ? mx.name : "–";
+}
+
+function renderList() {
+  const q = $("filter").value.trim().toLowerCase();
+  const all = bst.inOrder();
+  const items = q ? all.filter(c => (c.name + " " + c.phone + " " + c.email).toLowerCase().includes(q)) : all;
+  const list = $("list"); list.textContent = "";
+  $("countHint").textContent = q ? items.length + " of " + all.length + " shown" : "in-order (A–Z)";
+  if (!items.length) {
+    list.appendChild(el("div", "empty", all.length ? "No contacts match this filter." : "No contacts yet. Add the first one with the form."));
+    return;
+  }
+  const rootName = bst.root ? bst.root.data.name : null;
+  items.forEach(c => {
+    const row = el("div", "contact" + (highlight && same(c.name, highlight) ? " hit" : ""));
+    row.appendChild(el("div", "avatar", initials(c.name)));
+    const info = el("div", "info");
+    const n = el("div", "n", c.name);
+    if (rootName && same(c.name, rootName)) { const b = el("span", "badges"); b.appendChild(el("span", "badge", "root")); n.appendChild(b); }
+    info.appendChild(n);
+    const d = el("div", "d");
+    d.appendChild(el("span", "", c.phone || "no phone"));
+    d.appendChild(el("span", "", c.email || "no email"));
+    info.appendChild(d);
+    row.appendChild(info);
+    const acts = el("div", "acts");
+    const ed = el("button", "btn sm", "Edit"); ed.type = "button"; ed.onclick = () => startEdit(c);
+    const del = el("button", "btn sm danger" + (armed && same(armed, c.name) ? " armed" : ""), armed && same(armed, c.name) ? "Confirm delete" : "Delete");
+    del.type = "button"; del.onclick = () => onDelete(c);
+    acts.append(ed, del); row.appendChild(acts);
+    list.appendChild(row);
+  });
+}
+
+const NS = "http://www.w3.org/2000/svg";
+function renderTree() {
+  const svg = $("tree"); svg.textContent = "";
+  if (!bst.root) { svg.setAttribute("width", 300); svg.setAttribute("height", 80);
+    const t = document.createElementNS(NS, "text"); t.setAttribute("x", 150); t.setAttribute("y", 44); t.setAttribute("text-anchor", "middle");
+    t.setAttribute("fill", "var(--muted)"); t.setAttribute("font-size", "13"); t.textContent = "The tree is empty."; svg.appendChild(t); return; }
+  const W = 112, H = 70, NW = 100, NH = 34, PAD = 20;
+  let idx = 0; const pos = new Map(); let maxD = 0;
+  (function place(n, d) {
+    if (!n) return; place(n.left, d + 1);
+    pos.set(n, { x: PAD + idx * W + NW / 2, y: PAD + d * H + NH / 2 }); idx++; maxD = Math.max(maxD, d);
+    place(n.right, d + 1);
+  })(bst.root, 0);
+  svg.setAttribute("width", PAD * 2 + idx * W - (W - NW));
+  svg.setAttribute("height", PAD * 2 + maxD * H + NH);
+  const onPath = n => pathNames.some(p => same(p, n.data.name));
+  const edges = document.createElementNS(NS, "g"); const nodes = document.createElementNS(NS, "g");
+  svg.append(edges, nodes);
+  (function draw(n) {
+    if (!n) return;
+    const p = pos.get(n);
+    [n.left, n.right].forEach(ch => {
+      if (!ch) return; const c = pos.get(ch);
+      const path = document.createElementNS(NS, "path");
+      const my = (p.y + c.y) / 2;
+      path.setAttribute("d", `M${p.x} ${p.y + NH / 2} C${p.x} ${my} ${c.x} ${my} ${c.x} ${c.y - NH / 2}`);
+      path.setAttribute("class", "edge" + (onPath(n) && onPath(ch) ? " path" : ""));
+      edges.appendChild(path);
+    });
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "node" + (n === bst.root ? " root" : "") + (onPath(n) ? " path" : "") + (highlight && same(n.data.name, highlight) ? " hit" : ""));
+    g.setAttribute("transform", `translate(${p.x - NW / 2} ${p.y - NH / 2})`);
+    const r = document.createElementNS(NS, "rect"); r.setAttribute("width", NW); r.setAttribute("height", NH); r.setAttribute("rx", 8);
+    const t = document.createElementNS(NS, "text"); t.setAttribute("x", NW / 2); t.setAttribute("y", NH / 2);
+    const nm = n.data.name; t.textContent = nm.length > 14 ? nm.slice(0, 13) + "…" : nm;
+    const title = document.createElementNS(NS, "title"); title.textContent = nm;
+    g.append(r, t, title);
+    g.addEventListener("click", () => { $("qName").value = nm; runLookup("search"); });
+    nodes.appendChild(g);
+    draw(n.left); draw(n.right);
+  })(bst.root);
+}
+
+function renderAll() { renderStats(); renderList(); renderTree(); }
+
+/* ---------- Actions ---------- */
+function clearMarks() { highlight = null; pathNames = []; }
+
+function startEdit(c) {
+  editing = c.name;
+  $("fName").value = c.name; $("fPhone").value = c.phone; $("fEmail").value = c.email;
+  $("formTitle").textContent = "Update contact"; $("modeTag").textContent = "UPDATE"; $("modeTag").className = "mode upd";
+  $("submitBtn").textContent = "Save changes"; $("cancelBtn").hidden = false; $("formErr").textContent = "";
+  $("fName").focus(); $("fName").scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function endEdit() {
+  editing = null; $("form").reset();
+  $("formTitle").textContent = "Add contact"; $("modeTag").textContent = "ADD"; $("modeTag").className = "mode";
+  $("submitBtn").textContent = "Add contact"; $("cancelBtn").hidden = true; $("formErr").textContent = "";
+}
+
+function validate(name, phone, email) {
+  if (!name) return "Enter a name.";
+  if (phone && !/^[+()\d][\d\s\-()]{5,}$/.test(phone)) return "Phone should contain digits, spaces, + or dashes.";
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email like name@example.com.";
+  return "";
+}
+
+$("form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const name = $("fName").value.trim().replace(/\s+/g, " "), phone = $("fPhone").value.trim(), email = $("fEmail").value.trim();
+  const err = validate(name, phone, email);
+  if (err) { $("formErr").textContent = err; return; }
+  $("formErr").textContent = "";
+  clearMarks();
+  if (editing !== null) {
+    if (!bst.updateContact(editing, name, phone, email)) { $("formErr").textContent = "Another contact already uses that name."; return; }
+    toast("Updated " + name); highlight = name; endEdit();
+  } else {
+    if (!bst.addContact(new Contact(name, phone, email))) { $("formErr").textContent = "A contact with this name already exists."; return; }
+    toast("Added " + name); highlight = name; pathNames = bst.searchPath(name).path; $("form").reset();
+  }
+  save(); renderAll();
+});
+$("cancelBtn").addEventListener("click", endEdit);
+
+function onDelete(c) {
+  if (armed && same(armed, c.name)) {
+    clearTimeout(armTimer); armed = null; clearMarks();
+    if (editing && same(editing, c.name)) endEdit();
+    bst.deleteContact(c.name); save(); toast("Deleted " + c.name); renderAll();
+  } else {
+    armed = c.name; clearTimeout(armTimer);
+    armTimer = setTimeout(() => { armed = null; renderList(); }, 3000);
+    renderList();
+  }
+}
+
+function showResult(html, found) {
+  const r = $("result"); r.className = "result" + (found ? " found" : ""); r.textContent = "";
+  html.forEach(x => r.appendChild(x));
+}
+function contactBlock(c, label, meta) {
+  const frag = [];
+  frag.push(el("div", "", label));
+  frag.push(el("b", "", c.name));
+  frag.push(el("div", "", (c.phone || "no phone") + "  ·  " + (c.email || "no email")));
+  if (meta) frag.push(el("div", "meta", meta));
+  return frag;
+}
+function runLookup(act) {
+  const name = $("qName").value.trim().replace(/\s+/g, " ");
+  if (!name) { showResult([el("div", "", "Type a name first.")], false); return; }
+  const sp = bst.searchPath(name);
+  pathNames = sp.path; highlight = null;
+  const steps = sp.path.length + (sp.path.length === 1 ? " comparison" : " comparisons");
+  if (act === "search") {
+    if (sp.found) { const c = bst.searchContact(name); highlight = c.name; showResult(contactBlock(c, "Found", steps + " from the root"), true); }
+    else showResult([el("div", "", "No contact named “" + name + "”. Checked " + steps + ".")], false);
+  } else {
+    const c = act === "succ" ? bst.findSuccessor(name) : bst.findPredecessor(name);
+    const label = act === "succ" ? "Next name after “" + name + "”" : "Previous name before “" + name + "”";
+    if (c) { highlight = c.name; showResult(contactBlock(c, label, "Works even if the name is not in the book"), true); }
+    else showResult([el("div", "", act === "succ" ? "No contact comes after “" + name + "”." : "No contact comes before “" + name + "”.")], false);
+  }
+  renderAll();
+}
+$("lookupForm").addEventListener("submit", ev => { ev.preventDefault(); runLookup("search"); });
+document.querySelector('[data-act="succ"]').addEventListener("click", () => runLookup("succ"));
+document.querySelector('[data-act="pred"]').addEventListener("click", () => runLookup("pred"));
+$("filter").addEventListener("input", renderList);
+
+/* ---------- Theme ---------- */
+$("themeBtn").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+});
+
+load(); renderAll();
+</script>
+
+</body></html>
